@@ -1,0 +1,51 @@
+# Render Blueprint — https://render.com/docs/blueprint-spec
+# Deploy: Dashboard → New → Blueprint → pick this repo.
+services:
+  - type: web
+    name: uniqlo-sales-alerter
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter # required for persistent disks
+    region: singapore # closest to PH; also lower bot-block risk than US/EU IPs
+    healthCheckPath: /health
+    autoDeploy: true
+    disk:
+      # Persists both /app/config.yaml (settings UI) and the seen-variants state.
+      name: alerter-data
+      mountPath: /app
+      sizeGB: 1
+    envVars:
+      - key: TZ
+        value: Asia/Manila
+      - key: STATE_FILE
+        value: /app/data/.seen_variants.json
+
+      # Non-secret configuration (mirrors the committed config.yaml).
+      - key: UNIQLO_ENABLED
+        value: "true"
+      - key: UNIQLO_COUNTRY
+        value: ph/en
+      - key: UNIQLO_CHECK_INTERVAL
+        value: "30"
+      - key: FILTER_GENDER
+        value: MEN,UNISEX
+      - key: FILTER_MIN_SALE_PERCENTAGE
+        value: "20"
+      - key: FILTER_SIZES_CLOTHING
+        value: S,M
+      - key: QUIET_HOURS_ENABLED
+        value: "true"
+      - key: QUIET_HOURS_START
+        value: "01:00"
+      - key: QUIET_HOURS_END
+        value: "08:00"
+      - key: NOTIFY_ON
+        value: new_deals
+
+      # Secrets — set these in the Render dashboard after the first deploy.
+      - key: TELEGRAM_ENABLED
+        value: "true"
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false

@@ -9,6 +9,8 @@ tests/
 reports/
 docs/
 .seen_variants.json
+.seen_uniqlo_variants.json
+config.yaml
 .env
 .pytest_cache/
 .ruff_cache/
