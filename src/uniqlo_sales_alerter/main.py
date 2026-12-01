@@ -27,6 +27,10 @@ logging.basicConfig(
 )
 logging.getLogger("curl_cffi").setLevel(logging.WARNING)
 logging.getLogger("apscheduler").setLevel(logging.WARNING)
+# httpx logs full request URLs at INFO, which leaks the Telegram bot token
+# (https://api.telegram.org/bot<token>/sendPhoto) into application logs.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)
 
 
