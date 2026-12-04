@@ -4,7 +4,7 @@ All notable changes to the [Uniqlo Sales Alerter](https://github.com/kequach/uni
 
 ---
 
-## v1.6.0 — 2026-08-28
+## v1.6.0 — 2026-12-04
 
 ### New features
 
@@ -23,6 +23,7 @@ All notable changes to the [Uniqlo Sales Alerter](https://github.com/kequach/uni
 
 - **403 Forbidden from the Uniqlo API** — Uniqlo's Akamai Bot Manager began fingerprinting the TLS/JA3 handshake of `httpx` requests and blocking them outright, regardless of headers or user agent. `UniqloClient` now uses `curl_cffi` (plain libcurl TLS, no browser impersonation) exclusively for all Uniqlo API requests, replacing `httpx`, so sale checks and stock verification keep working without any config changes. Added `curl_cffi` as a dependency; `httpx` remains only as a transitive dependency of FastAPI's test client.
 - **Unwatch now respects color and size** — previously, clicking "Unwatch" removed *all* watched variants for a product regardless of colour/size. The unwatch endpoint now accepts `color` and `size` query parameters for targeted removal, and all notification channels generate per-variant unwatch URLs with the correct colour+size codes.
+- **Settings save failing with quiet-hours validation errors** — saving from the settings UI (including adding a watched variant or ignored product) could leave the reload with `quiet_hours.start Input should be a valid string` and `input_value=60`. The config writer emits YAML 1.2 while the reader used PyYAML's YAML 1.1 parser, which reads an unquoted `1:00` as the sexagesimal integer `60`. Config loading now uses the same YAML version as the writer, and quiet-hours times are normalised to zero-padded `HH:MM` (so `1:00` and legacy integer minutes such as `60` both become `01:00`). The settings form also validates and pads times before saving.
 
 ### Refactoring
 

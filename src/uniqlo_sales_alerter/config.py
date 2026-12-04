@@ -17,7 +17,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
-import yaml
 from pydantic import BaseModel, Field, field_validator, model_validator
 from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
@@ -26,6 +25,19 @@ logger = logging.getLogger(__name__)
 
 _ENV_VAR_RE = re.compile(r"\$\{([^}]+)\}")
 _DEFAULT_CONFIG_PATH = Path.cwd() / "config.yaml"
+_QUIET_TIME_RE = re.compile(r"^(\d{1,2}):(\d{2})$")
+
+
+def _read_yaml(path: Path) -> Any:
+    """Read a YAML file using the same YAML version as the writer.
+
+    The writer emits YAML 1.2, where values such as ``1:00`` are plain
+    strings.  PyYAML's ``safe_load`` follows YAML 1.1 and would read the
+    same value as the sexagesimal integer ``60``, breaking the write/read
+    round-trip.  Loading with ruamel keeps both sides consistent.
+    """
+    loader = YAML(typ="safe")
+    return loader.load(path.read_text(encoding="utf-8"))
 
 
 def _resolve_env_vars(value: object) -> object:
@@ -417,6 +429,28 @@ class QuietHoursConfig(BaseModel):
     start: str = "01:00"
     end: str = "08:00"
 
+    @field_validator("start", "end", mode="before")
+    @classmethod
+    def _normalise_time(cls, value: Any) -> Any:
+        """Normalise a time to zero-padded ``HH:MM``.
+
+        Accepts ``H:MM`` input and integer minutes since midnight.  The
+        integer form appears when a YAML 1.1 parser (or an older version of
+        this app) reads an unquoted ``1:00`` as the sexagesimal value 60.
+        """
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, int):
+            minutes = value % (24 * 60)
+            return f"{minutes // 60:02d}:{minutes % 60:02d}"
+        if isinstance(value, str):
+            match = _QUIET_TIME_RE.match(value.strip())
+            if match:
+                hour, minute = int(match.group(1)), int(match.group(2))
+                if hour < 24 and minute < 60:
+                    return f"{hour:02d}:{minute:02d}"
+        return value
+
     @model_validator(mode="after")
     def _validate_times(self) -> "QuietHoursConfig":
         import time as _time
@@ -684,7 +718,7 @@ def load_config(
     config_path = Path(path) if path else _DEFAULT_CONFIG_PATH
 
     if config_path.exists():
-        raw = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
+        raw = _read_yaml(config_path) or {}
         resolved: dict = _resolve_env_vars(raw)  # type: ignore[assignment]
     else:
         logger.info("No config file at %s — building config from env vars", config_path)

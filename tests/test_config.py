@@ -13,6 +13,7 @@ from uniqlo_sales_alerter.config import (
     _config_from_env,
     _deep_merge,
     load_config,
+    save_config,
 )
 
 
@@ -182,6 +183,45 @@ class TestLoadConfig:
         config_file.write_text("")
         cfg = load_config(config_file)
         assert cfg.country_code == "de"
+
+
+class TestQuietHoursRoundTrip:
+    def test_unquoted_time_is_not_read_as_minutes(self, tmp_path: Path):
+        config_file = tmp_path / "config.yaml"
+        config_file.write_text(
+            "quiet_hours:\n  enabled: true\n  start: 1:00\n  end: 8:00\n",
+        )
+        cfg = load_config(config_file)
+        assert cfg.quiet_hours.start == "01:00"
+        assert cfg.quiet_hours.end == "08:00"
+
+    def test_integer_minutes_are_normalised(self, tmp_path: Path):
+        # A YAML 1.1 parser reads an unquoted `1:00` as 60 minutes.
+        config_file = tmp_path / "config.yaml"
+        config_file.write_text(
+            "quiet_hours:\n  enabled: true\n  start: 60\n  end: 480\n",
+        )
+        cfg = load_config(config_file)
+        assert cfg.quiet_hours.start == "01:00"
+        assert cfg.quiet_hours.end == "08:00"
+
+    def test_save_then_reload_keeps_times(self, tmp_path: Path):
+        config_file = tmp_path / "config.yaml"
+        cfg = load_config(config_file)
+        cfg.quiet_hours.start = "1:00"
+        cfg.quiet_hours.end = "8:00"
+
+        save_config(cfg, config_file)
+        reloaded = load_config(config_file)
+
+        assert reloaded.quiet_hours.start == "01:00"
+        assert reloaded.quiet_hours.end == "08:00"
+
+    def test_invalid_time_is_rejected(self, tmp_path: Path):
+        config_file = tmp_path / "config.yaml"
+        config_file.write_text("quiet_hours:\n  start: '25:00'\n")
+        with pytest.raises(Exception, match="quiet_hours.start"):
+            load_config(config_file)
 
 
 class TestCoerce:
