@@ -228,7 +228,7 @@ uniqlo:
 quiet_hours:
   enabled: true
   start: "01:00"                        # 24h format, may cross midnight
-  end: "08:00"
+  end: "08:00"                          # H:MM is accepted and padded to HH:MM
 ```
 
 Both modes can be used together. If a scheduled check ran recently, the next periodic check is skipped.

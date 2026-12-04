@@ -880,6 +880,14 @@ _TEMPLATE = """\
 
   var _TIME_RE = /^([01]?\\d|2[0-3]):[0-5]\\d$/;
 
+  function _normalizeTime(raw, fallback) {
+    var t = (raw || "").trim();
+    if (!t) return fallback || "";
+    if (!_TIME_RE.test(t)) return null;
+    var parts = t.split(":");
+    return (parts[0].length === 1 ? "0" + parts[0] : parts[0]) + ":" + parts[1];
+  }
+
   function showToast(msg, type) {
     var el = $("toast");
     el.textContent = msg;
@@ -1258,6 +1266,8 @@ _TEMPLATE = """\
     document.querySelectorAll('input[name="gender"]:checked').forEach(function (cb) {
       genders.push(cb.value);
     });
+    var qhStart = _normalizeTime(val("quiet-hours-start"), "01:00");
+    var qhEnd   = _normalizeTime(val("quiet-hours-end"),   "08:00");
     return {
       uniqlo: {
         country: val("country"),
@@ -1269,8 +1279,8 @@ _TEMPLATE = """\
       port: parseInt(val("port")) || 8000,
       quiet_hours: {
         enabled: checked("quiet-hours-enabled"),
-        start:   val("quiet-hours-start") || "01:00",
-        end:     val("quiet-hours-end")   || "08:00"
+        start:   qhStart === null ? val("quiet-hours-start") : qhStart,
+        end:     qhEnd   === null ? val("quiet-hours-end")   : qhEnd
       },
       filters: {
         gender: genders,
@@ -1318,6 +1328,14 @@ _TEMPLATE = """\
   /* ── form submit ─────────────────────────────── */
   $("config-form").addEventListener("submit", function (e) {
     e.preventDefault();
+    var qhStart = _normalizeTime(val("quiet-hours-start"), "01:00");
+    var qhEnd   = _normalizeTime(val("quiet-hours-end"),   "08:00");
+    if (qhStart === null || qhEnd === null) {
+      showToast("Quiet hours must be 24-hour HH:MM (e.g. 1:00 or 01:00)", "error");
+      return;
+    }
+    $("quiet-hours-start").value = qhStart;
+    $("quiet-hours-end").value   = qhEnd;
     var btn = $("save-btn");
     btn.disabled = true;
     btn.textContent = "Saving\\u2026";
